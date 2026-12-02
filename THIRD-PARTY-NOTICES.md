@@ -1,8 +1,8 @@
 # Third-party notices
 
-revosf2 is under the MIT licence (`LICENSE`). The libraries it builds on are under the MIT licence too. One file of
-ntdlib is the exception: `src/disc/cp932.h` contains data from Unicode and is under the Unicode License v3 (see "Data
-from Unicode" below).
+revosf2 is under the MIT licence (`LICENSE`). The libraries it builds on are under the MIT licence too. Two files of
+ntdlib are the exceptions. `src/disc/cp932.h` contains data from Unicode and is under the Unicode License v3 (see "Data
+from Unicode" below). `src/common/inflate.cpp` is adapted from Mark Adler's puff and is under the zlib licence.
 
 | Component | Licence | Use in revosf2 |
 |---|---|---|
@@ -10,9 +10,11 @@ from Unicode" below).
 | xsflib, Copyright (c) 2026 the xsflib authors | MIT (`externals/xsflib/LICENSE`) | In `externals/xsflib`, a submodule, compiled into revosf2: bounds-checked reads of binary files, ASCII and UTF-8 names, the Windows version resource and the macOS droplet app. |
 | ntdlib, Copyright (c) 2026 the ntdlib authors | MIT (`externals/ntdlib/LICENSE`) | In `externals/ntdlib`, a submodule, compiled into revosf2: the readers of games and CPK archives, the sound archive and wave readers, the detection of the game's sound builds, the readers of the sound data of JAudio and JAudio2, the sequence players of NW4R SND, JAudio and JAudio2, the conversion of instruments and filters, and the command line's frame. |
 | The code page 932 table in ntdlib's `src/disc/cp932.h`, made from Unicode's CP932.TXT, Copyright © 1991-2026 Unicode, Inc. | Unicode License v3 (`Unicode-3.0`) | Compiled into revosf2 with ntdlib's disc reader. The reader decodes the Shift-JIS text of Wii discs with it. |
+| puff 2.3, Copyright (C) 2002-2013 Mark Adler | zlib (`src/common/inflate.cpp` in ntdlib) | Part of `ntdlib::common`, which revosf2 links: the DEFLATE and zlib decoder. puff is the reference inflate in the zlib sources (`contrib/puff`). The copy in ntdlib is altered: the decoder is rewritten as a C++ class, with checks of the zlib header and the Adler-32 sum. |
 
 Binary distributions must include the MIT notices of revosf2, seqlib, xsflib and ntdlib, and the notice of the Unicode
-License v3. Shipping `LICENSE` and this file does that. The licence texts follow.
+License v3. Shipping `LICENSE` and this file does that. The zlib licence of puff requires no notice in binaries.
+The licence texts follow.
 
 ## Data from Unicode
 
@@ -109,6 +111,31 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+### puff
+
+```
+  Copyright (C) 2002-2013 Mark Adler, all rights reserved
+  version 2.3, 21 Jan 2013
+
+  This software is provided 'as-is', without any express or implied
+  warranty.  In no event will the author be held liable for any damages
+  arising from the use of this software.
+
+  Permission is granted to anyone to use this software for any purpose,
+  including commercial applications, and to alter it and redistribute it
+  freely, subject to the following restrictions:
+
+  1. The origin of this software must not be misrepresented; you must not
+     claim that you wrote the original software. If you use this software
+     in a product, an acknowledgment in the product documentation would be
+     appreciated but is not required.
+  2. Altered source versions must be plainly marked as such, and must not be
+     misrepresented as being the original software.
+  3. This notice may not be removed or altered from any source distribution.
+
+  Mark Adler    madler@alumni.caltech.edu
 ```
 
 ### Unicode License v3

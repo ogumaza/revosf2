@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.20)
 # The version is revosf2 --version's, and the one in the file properties of the Windows program and the Info.plist of
 # the macOS app. A release changes it here and adds its notes in docs/release-notes/.
-project(revosf2 VERSION 1.7.0 LANGUAGES CXX)
+project(revosf2 VERSION 1.8.0 LANGUAGES CXX)
 
 # seqlib writes the MIDI and SoundFont files. xsflib contains the code that the converters share with the PSF players.
 # ntdlib contains the Nintendo formats and sequence_export, the conversion of their sequences. All three are submodules.
@@ -22,13 +22,13 @@ xsflib_add_libraries(seqlib xsflib ntdlib)
 # ntdlib's disc library reads games: disc images, extracted discs and WiiWare titles, and the CPK archives in them. It
 # requires no other library. xsflib's rip library returns a game's path, its first bytes and the name of its output
 # folder. It also names each archive's folder in the game's output folder. ntdlib's sequence_export_jaudio converts the
-# games that play their sound with JAudio.
+# games that play their sound with JAudio, and sequence_export_dse the WiiWare titles that play their music on SSD.
 add_library(revosf2_core STATIC src/games.cpp src/profiles.cpp src/snd_build.cpp)
 target_include_directories(revosf2_core PUBLIC src)
 target_link_libraries(revosf2_core PUBLIC ntdlib::disc ntdlib::rsar ntdlib::sequence_export xsflib::common xsflib::rip)
 
 add_executable(revosf2 src/main.cpp)
-target_link_libraries(revosf2 PRIVATE revosf2_core ntdlib::sequence_export_jaudio xsflib::rip)
+target_link_libraries(revosf2 PRIVATE revosf2_core ntdlib::sequence_export_dse ntdlib::sequence_export_jaudio xsflib::rip)
 xsflib_add_version(revosf2 VERSION ${PROJECT_VERSION} DEFINE REVOSF2_VERSION
                    DESCRIPTION "Nintendo Wii sound archive converter" PRODUCT revosf2
                    COPYRIGHT "Copyright (c) 2026 the revosf2 authors. MIT licence.")

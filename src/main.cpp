@@ -9,7 +9,8 @@
 // game. Music that a game plays as several sequences together converts as one piece (ntdlib/sound_pieces.h). revosf2
 // also converts the music and sound effects of Wii games that play their sound with JAudio: from the game, or from the
 // game's start-up archive (.baa or .aaf) with the game's other sound files beside it. ntdlib's converter of JAudio
-// games converts them. Windows accepts files dropped on the executable; macOS uses Revosf2.app.
+// games converts them. A WiiWare title whose music plays on SSD, the Wii's build of DSE, converts its songs through
+// ntdlib's converter of DSE games. Windows accepts files dropped on the executable; macOS uses Revosf2.app.
 
 #include <algorithm>
 #include <cstddef>
@@ -20,6 +21,7 @@
 #include <memory>
 #include <optional>
 #include <regex>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -28,10 +30,15 @@
 
 #include "ntdlib/disc/game.h"
 #include "ntdlib/dol.h"
+#include "ntdlib/dse/driver.h"
+#include "ntdlib/dse/files.h"
+#include "ntdlib/dse/sets.h"
 #include "ntdlib/rsar/formats.h"
+#include "ntdlib/rvl/snd/ssd_setups.h"
 #include "ntdlib/sequence_export/archive_converter.h"
 #include "ntdlib/sequence_export/arrangements.h"
 #include "ntdlib/sequence_export/convert.h"
+#include "ntdlib/sequence_export/dse/game_input.h"
 #include "ntdlib/sequence_export/frame.h"
 #include "ntdlib/sequence_export/jaudio/game.h"
 #include "ntdlib/sequence_export/jaudio/game_input.h"
@@ -40,7 +47,9 @@
 #include "ntdlib/sequence_export/settings.h"
 #include "ntdlib/sound_pieces.h"
 #include "seqlib/file_name.h"
+#include "xsflib/binary.h"
 #include "xsflib/rip/tool.h"
+#include "xsflib/sha1.h"
 
 #include "games.h"
 #include "profiles.h"
@@ -402,11 +411,87 @@ int ConvertJAudioGame(const fs::path& path, std::shared_ptr<ntdlib::disc::GameFi
                                used_folders, converter);
 }
 
+// Notes how the title `name` sets up the sound driver of its songs, from `setup`.
+void NoteSsdSetup(const std::string& name, const ntdlib::rvl::snd::SsdSetup& setup)
+{
+    std::fprintf(stderr,
+                 "note: %s plays its songs as %s starts them: on %d voices, at a volume of %d, with the game's sends "
+                 "to its reverb in CC91.\n",
+                 name.c_str(), std::string(setup.name).c_str(), ntdlib::rvl::snd::SsdVoiceCount(setup),
+                 ntdlib::rvl::snd::SsdSongStart(setup).volume);
+}
+
+// Converts the songs of the title `game` at `path`, named `name`, if its music plays on SSD, the Wii build of DSE,
+// Procyon Studio's sound driver. ntdlib's converter of DSE games (sequence_export/dse/game_input.h) converts the DSE
+// files of the title's contents (ntdlib::dse::FindGameFiles), with the setup that the title's main program selects
+// (rvl::snd::SsdSetupOf). The songs' folders go in the game's output folder, beside the folders of its sound archives.
+// `folders` contains the names of those folders. Returns nothing for a title without DSE files. For any other title,
+// returns 1 on any failure and 0 on success.
+std::optional<int> ConvertSsdTitle(const fs::path& path, const std::string& name, const ntdlib::disc::GameFiles& game,
+                                   const Options& options, const std::regex& only, std::set<std::string>& folders,
+                                   const std::string& samples_folder, UsedFolders& used_folders)
+{
+    std::vector<std::vector<uint8_t>> storage;
+    std::vector<ntdlib::dse::NamedFile> files;
+
+    // A title whose files can't be read converts as a title without SSD.
+    try
+    {
+        files = ntdlib::dse::FindGameFiles(game, storage);
+    }
+    catch (const xsflib::FormatError& e)
+    {
+        std::fprintf(stderr, "warning: %s: the search for DSE's songs can't read the title's files: %s\n", name.c_str(),
+                     e.what());
+        return std::nullopt;
+    }
+    if (files.empty())
+    {
+        return std::nullopt;
+    }
+
+    const ntdlib::sequence_export::dse::GameInput input(
+        name, files,
+        {.build = ntdlib::dse::Build::kRevolution, .main_program_sha1 = xsflib::Sha1::Hex(xsflib::Sha1::Of(game.dol))},
+        only, folders, options.quiet);
+    if (options.list)
+    {
+        // The list of the songs starts with a label that names the title and the songs' file. The label stands at the
+        // level of an archive's name, without an indent.
+        input.List(false);
+        return 0;
+    }
+
+    if (!input.Selects())
+    {
+        std::fprintf(stderr, "%s: no songs%s\n", name.c_str(), options.only.empty() ? "" : " match");
+        return 1;
+    }
+
+    if (input.Setup() != nullptr && !options.quiet)
+    {
+        NoteSsdSetup(name, *input.Setup());
+    }
+
+    // Each song folder is an output folder of the run, as each archive's folder is.
+    const fs::path out_dir =
+        options.output.empty() ? revosf2::GameOutputFolder(path) : frame::PathFromUtf8(options.output);
+    for (const std::string& folder : input.SelectedFolders())
+    {
+        const fs::path folder_path = out_dir / frame::PathFromUtf8(folder);
+        frame::CheckOutputFolder(folder_path, used_folders);
+        used_folders.emplace_back(folder_path, name);
+    }
+
+    return input.Convert(out_dir, options.perform.loops, kProgram, samples_folder) > 0 ? 1 : 0;
+}
+
 // Converts each sound archive of the game at `input` the way frame::ConvertInput converts a loose archive. Each goes in
 // a folder of its own in the game's output folder. xsflib's ArchiveFolders names those folders the way the rip tools
-// name them. The game's main.dol shows the build unless --dol names one (`state.dol`). A game without a sound archive
-// converts as a JAudio game (ConvertJAudioGame). `several` is set when the command line has more than one input. `open`
-// sets `state.opened` for each archive. Returns 1 on any failure, otherwise 0.
+// name them. The game's main.dol shows the build unless --dol names one (`state.dol`). A title whose music plays on SSD
+// also converts its songs (ConvertSsdTitle), into folders beside the archives' folders. A game without a sound archive
+// or such songs converts as a JAudio game (ConvertJAudioGame). `several` is set when the command line has more than one
+// input. `open` sets `state.opened` for each archive. Returns 1 on any failure, otherwise 0.
 int ConvertGame(const std::string& input, const Options& options, const std::regex& only, bool several,
                 UsedFolders& used_folders, const Converter& converter, State& state, const JAudioInputs& jaudio_inputs)
 {
@@ -419,20 +504,33 @@ int ConvertGame(const std::string& input, const Options& options, const std::reg
         return 1;
     }
 
+    // Each archive gets a folder of its own. The folders of an SSD title's songs take names that the archives' folders
+    // don't use.
     const std::vector<std::string> archives = game->SoundArchives();
+    const std::vector<std::string> folders = xsflib::rip::ArchiveFolders(archives);
+    std::set<std::string> used_names;
+    for (const std::string& folder : folders)
+    {
+        frame::UniqueFolder(seqlib::SafeFileName(folder), used_names);
+    }
+    // The search for SSD's files reads every file of the image. Only titles take it: no disc is known that plays its
+    // music on SSD.
+    const std::optional<int> ssd = game->IsTitle() ? ConvertSsdTitle(path, name, *game, options, only, used_names,
+                                                                     converter.samples_folder, used_folders)
+                                                   : std::nullopt;
     if (archives.empty())
     {
-        return ConvertJAudioGame(path, game, only, several, used_folders, jaudio_inputs);
+        return ssd.has_value() ? *ssd : ConvertJAudioGame(path, game, only, several, used_folders, jaudio_inputs);
     }
 
-    // Each archive gets a folder of its own. The game's main.dol shows the archives' build unless --dol names one.
-    const std::vector<std::string> folders = xsflib::rip::ArchiveFolders(archives);
+    // The game's main.dol shows the archives' build unless --dol names one.
     const DolCode dol{frame::Utf8(path), CodeOf(game->dol), {}};
-    int rc = 0;
+    int rc = ssd.value_or(0);
     for (std::size_t a = 0; a < archives.size(); a++)
     {
-        // Separate the archives' reports with a blank line. Run separates the inputs' reports the same way.
-        if (a > 0 && (options.list || !options.quiet))
+        // Separate the reports of the archives and the songs with a blank line. Run separates the inputs' reports the
+        // same way.
+        if ((a > 0 || ssd.has_value()) && (options.list || !options.quiet))
         {
             std::printf("\n");
         }
@@ -464,7 +562,8 @@ int ConvertGame(const std::string& input, const Options& options, const std::reg
         try
         {
             rc = std::max(rc, frame::ConvertInput(frame::Utf8(archive_input), archive_options, only,
-                                                  several || archives.size() > 1, used_folders, archive_converter));
+                                                  several || archives.size() > 1 || ssd.has_value(), used_folders,
+                                                  archive_converter));
         }
         catch (const std::exception& e)
         {
@@ -516,7 +615,9 @@ frame::ArchiveConverter<SoundArchive> Program(State& state)
         "It also converts the music and sound effects of Wii games that use JAudio:\n"
         "give the game, or the game's start-up archive (.baa or .aaf) with the Seqs\n"
         "folder and the Waves or Banks folder beside it. Pikmin has no start-up\n"
-        "archive. Give the game.\n";
+        "archive. Give the game. It also converts the songs of the WiiWare titles\n"
+        "that play their music through SSD, such as Line Attack Heroes: give the\n"
+        "title's folder.\n";
     program.extension = ".brsar";
     program.seed_option =
         "initial game random state (default 0x12345678, or 0 for\n"

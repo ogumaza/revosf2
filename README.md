@@ -4,7 +4,8 @@ revosf2 converts Nintendo Wii sound archives (`.brsar`) to MIDI, SoundFont 2 and
 gets a MIDI file and a SoundFont containing its instruments. SFZ output includes the game's filters.
 SoundFont can only approximate them or leave them out (see [SFZ files](#sfz-files)). revosf2 also
 converts the music and sound effects of Wii games that play their sound through JAudio or JAudio2
-(see [JAudio games](#jaudio-games)).
+(see [JAudio games](#jaudio-games)), and the music of four WiiWare games that play it through SSD
+(see [SSD games](#ssd-games)).
 
 Drop archives onto `revosf2.exe` on Windows or `Revosf2.app` on macOS. Output goes in a folder
 beside each archive. An input can also be a whole game: a disc image, an extracted disc or a WiiWare
@@ -18,6 +19,9 @@ revosf2 [options] <archive.brsar> [<archive.brsar> ...]
   --only REGEX   convert matching sequence names (for example --only BGM)
   --loops N      repeat the main loop N times (default 1)
                  MIDI loop markers are included for players that support them
+  --fix-driver-bugs
+                 fix the known bugs of the game's sound driver (default:
+                 convert them as the game plays them)
   --seed N       initial game random state (default 0x12345678, or 0 for
                  a JAudio game)
   --var N=V      set variable N (0-15 player, 16-31 global) to V before each
@@ -186,6 +190,24 @@ revosf2 reads three kinds of game:
 
 Give games on the command line, or drop them onto `revosf2.exe` on Windows. `Revosf2.app` on macOS
 accepts only `.brsar`, `.baa` and `.aaf` files.
+
+## SSD games
+
+Line Attack Heroes and the three Pokémon Fushigi no Dungeon games on WiiWare (Ikuzo! Arashi no
+Bōkendan, Mezase! Hikari no Bōkendan and Susume! Honō no Bōkendan) play their music through SSD, the
+Wii build of DSE, Procyon Studio's sound driver. They keep it in DSE's song and wave bank files
+rather than in a sound archive. Give revosf2 the game's title folder (see [Games](#games)).
+It finds the songs in the title's files and converts each one with the wave banks beside it. The
+files go in a folder named after the file that contains the songs, inside `<game name>_revosf2`.
+
+revosf2 recognizes each of the four games by its main program, and plays the songs as the game
+sets up its sound driver: with the game's number of voices, and with the game's sends to its reverb
+in CC91. Each song starts at the start volume of the game's sound setup. A song that the game plays
+with no notes, such as the Pokémon games' `no_sound`, converts to a MIDI file without notes. Of the
+options, `--loops`, `--only`, `--output`, `--list` and `--quiet` apply to these songs. The others
+change nothing in them. The games' sound effects aren't converted. For another title whose music
+plays through SSD, revosf2 warns that the game's sound setup is unknown and converts the songs
+without their reverb sends.
 
 ## JAudio games
 
@@ -760,8 +782,16 @@ MIDI, SoundFont or SFZ:
   the MIDI note continues with its existing preset and no gain above its starting level. Legatos
   that would otherwise require a new note are reported.
 
-SoundFont output follows the specification, apart from the attenuation of the zones and the
-resonance of the biquad low-pass. Player differences remain:
+The MIDI, SoundFont and SFZ files are written for a player that follows the standards in full: the
+Complete MIDI 1.0 Detailed Specification with Standard MIDI Files 1.0, General MIDI 2, the SoundFont
+2.04 specification and the SFZ opcode documentation at sfzformat.com. Such a player departs from
+them only where every SoundFont player does, in three ways. It applies 0.4 of a zone's initial
+attenuation (see "Attenuation" below). It gives the default CC10 modulator an amount of 500, where
+the specification gives 1000. Every global zone therefore contains a CC10 modulator of amount 500 in
+place of the default one. It plays a resonance of r dB as r - 3 dB at the cutoff (see "Resonance"
+below). The SoundFont players compared here are FluidSynth 2.6.3, BASSMIDI 2.4.16 and TinySoundFont,
+and the SFZ player is sfizz 1.2 (see [SFZ files](#sfz-files)). They depart from the standards in
+other ways too:
 
 - **Level.** FluidSynth runs the SoundFont low-pass filter on every note, including notes whose
   filter is open. The filter divides the level by the square root of its Q. FluidSynth converts the
@@ -860,9 +890,14 @@ These development tools require game files supplied separately. revosf2 doesn't 
 files. Normal conversion requires only the input: a `.brsar` archive, a game or the start-up archive
 of a JAudio game.
 
+## Credits
+
+The credits for the code that revosf2 builds on are in the READMEs of its libraries.
+
 ## Licence
 
 revosf2 is under the [MIT](LICENSE) licence. The libraries it builds on, seqlib, xsflib and ntdlib,
-are under the MIT licence too. The one exception is a table in ntdlib made from Unicode's data. It's
-under the Unicode License v3. `THIRD-PARTY-NOTICES.md` contains their licence texts. Game data isn't
+are under the MIT licence too. Two files of ntdlib are the exceptions. A table made from the Unicode
+data files is under the Unicode License v3. The DEFLATE decoder is adapted from Mark Adler's puff and
+is under the zlib licence. `THIRD-PARTY-NOTICES.md` contains their licence texts. Game data isn't
 covered by this licence.
