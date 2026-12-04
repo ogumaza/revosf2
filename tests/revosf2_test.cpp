@@ -5,11 +5,13 @@
 // the Wii's settings and the search for Mega Man 9's pieces of several sequences. Given a sound archive (.brsar), also
 // converts every sequence and every piece of several sequences in it with the Wii's settings, and checks each
 // conversion. A main.dol after the archive sets the build of NW4R SND. With --jaudio, writes a small JAudio game for
-// the tests of revosf2's JAudio inputs instead. The tests of seqlib, xsflib and ntdlib contain the unit tests of the
+// the tests of revosf2's JAudio inputs instead. With --ssd-title, writes a small title that has both songs on SSD and a
+// sound archive, for tests/ssd_title_test.cmake. The tests of seqlib, xsflib and ntdlib contain the unit tests of the
 // code that revosf2 shares with the other converters.
 //
 //     revosf2_test [<archive.brsar> [<main.dol>]]
 //     revosf2_test --jaudio <folder>
+//     revosf2_test --ssd-title <folder>
 
 #include <array>
 #include <cstddef>
@@ -26,6 +28,7 @@
 #include <vector>
 
 #include "ntdlib/disc/game.h"
+#include "ntdlib/dse/formats.h"
 #include "ntdlib/rsar/formats.h"
 #include "ntdlib/sequence_export/consoles.h"
 #include "ntdlib/sequence_export/convert.h"
@@ -35,8 +38,12 @@
 #include "ntdlib/sound_pieces.h"
 #include "ntdlib/testing/disc_files.h"
 #include "ntdlib/testing/dol_files.h"
+#include "ntdlib/testing/dse_song_files.h"
 #include "ntdlib/testing/jaudio_files.h"
+#include "ntdlib/testing/rsar_files.h"
 #include "ntdlib/testing/sequence_export_check.h"
+#include "ntdlib/testing/title_files.h"
+#include "ntdlib/wave/adpcm.h"
 #include "xsflib/files.h"
 #include "xsflib/rip/tool.h"
 #include "xsflib/testing/check.h"
@@ -53,6 +60,9 @@ using ntdlib::testing::MicrocodeDol;
 using xsflib::testing::failures;
 
 namespace disc_files = ntdlib::testing::disc_files;
+namespace dse_song_files = ntdlib::testing::dse_song_files;
+namespace rsar_files = ntdlib::testing::rsar_files;
+namespace title_files = ntdlib::testing::title_files;
 
 namespace
 {
@@ -501,6 +511,34 @@ void WriteJAudioGames(const std::filesystem::path& folder)
                                                    .fst = std::vector<uint8_t>(12)});
 }
 
+// Writes a small title in `folder` (ntdlib's WriteTitle) that has both a song on SSD and a sound archive. Content 0
+// stands in for the banner, and content 1 is the main program. Content 2 contains the song and its wave bank in
+// sound/bgm, and content 3 the archive menu/bgm.brsar with one sequence, SEQ_TEST. The song's folder and the archive
+// both give the output folder "bgm".
+void WriteSsdTitle(const std::filesystem::path& folder)
+{
+    constexpr ntdlib::dse::ByteOrder kBig = ntdlib::dse::ByteOrder::kBig;
+    const std::vector<std::vector<uint8_t>> tracks = dse_song_files::Tracks();
+    const std::vector<uint8_t> song = dse_song_files::SongFile({tracks.front(), tracks.back()}, kBig);
+    const std::vector<uint8_t> bank = dse_song_files::WiiBankFile(
+        dse_song_files::kBankId,
+        {{.samples = 14, .end = ntdlib::wave::DspAdpcmNibbleAddress(13u), .frames = {0x0B, 1, 2, 3, 4, 5, 6, 7}}},
+        {{0, dse_song_files::Program(0, 0x7F, {}, {{.wave = 0}}, kBig)}});
+
+    // A note of 48 ticks, then the end of the track.
+    const std::vector<uint8_t> archive = rsar_files::MakeAudibleArchive({60, 127, 48, 0xFF}, 1);
+
+    std::filesystem::remove_all(folder);
+    title_files::WriteTitle(
+        folder,
+        {.id = uint64_t{0x00010001} << 32 | 0x57545354,
+         .boot_index = 1,
+         .contents = {{0, 0, 1, std::vector<uint8_t>(0x40)},
+                      {1, 1, 1, ntdlib::testing::DolWithCode(0x80004000, std::vector<uint8_t>(0x20))},
+                      {2, 2, 1, title_files::BuildU8({{"sound/bgm/song.smd", song}, {"sound/bgm/song.swd", bank}})},
+                      {3, 3, 1, title_files::BuildU8({{"menu/bgm.brsar", archive}})}}});
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -508,6 +546,12 @@ int main(int argc, char** argv)
     if (argc == 3 && std::string(argv[1]) == "--jaudio")
     {
         WriteJAudioGames(argv[2]);
+        return xsflib::testing::Summary("revosf2");
+    }
+
+    if (argc == 3 && std::string(argv[1]) == "--ssd-title")
+    {
+        WriteSsdTitle(argv[2]);
         return xsflib::testing::Summary("revosf2");
     }
 

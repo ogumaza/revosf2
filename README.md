@@ -157,7 +157,8 @@ or spaces become `_`, and reserved device names such as `CON` get an added `_`. 
 in ASCII letter case, later sequences get a sound-index suffix to avoid collisions on Windows and
 macOS. The same applies to a sequence named `samples`. That name would collide with the SFZ sample
 folder. The default output folder is `<archive name>_revosf2`, and its name follows the same rules.
-Use `--output` to choose another location.
+Use `--output` to choose another location. If an input's output folder already contains the files of
+an earlier input in the same run, revosf2 reports an error and doesn't convert that input.
 
 The conversion models the Wii's sound library, NW4R SND, and the CPU side of its audio system, AX.
 
@@ -198,7 +199,9 @@ Bōkendan, Mezase! Hikari no Bōkendan and Susume! Honō no Bōkendan) play thei
 Wii build of DSE, Procyon Studio's sound driver. They keep it in DSE's song and wave bank files
 rather than in a sound archive. Give revosf2 the game's title folder (see [Games](#games)).
 It finds the songs in the title's files and converts each one with the wave banks beside it. The
-files go in a folder named after the file that contains the songs, inside `<game name>_revosf2`.
+files go in a folder inside `<game name>_revosf2`. It has the name of the file that contains the
+songs, or of the folder that contains them where each song is a file of its own. Where a sound
+archive's folder in the same game already has that name, the songs' folder ends in `_2`.
 
 revosf2 recognizes each of the four games by its main program, and plays the songs as the game
 sets up its sound driver: with the game's number of voices, and with the game's sends to its reverb

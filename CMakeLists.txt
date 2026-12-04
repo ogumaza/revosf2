@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.20)
 # The version is revosf2 --version's, and the one in the file properties of the Windows program and the Info.plist of
 # the macOS app. A release changes it here and adds its notes in docs/release-notes/.
-project(revosf2 VERSION 1.8.0 LANGUAGES CXX)
+project(revosf2 VERSION 1.8.1 LANGUAGES CXX)
 
 # seqlib writes the MIDI and SoundFont files. xsflib contains the code that the converters share with the PSF players.
 # ntdlib contains the Nintendo formats and sequence_export, the conversion of their sequences. All three are submodules.
@@ -49,7 +49,7 @@ if(BUILD_TESTING)
   # game that plays its music with JAudio: its start-up archive with its other sound files in jaudio/archive, and the
   # same files in an extracted disc in jaudio/disc. revosf2 converts the start-up archive (revosf2_jaudio_archive).
   xsflib_add_converter_tests(revosf2 EXTENSION .brsar VERSION ${PROJECT_VERSION}
-                             LIBRARIES revosf2_core ntdlib::testing
+                             LIBRARIES revosf2_core ntdlib::flipper ntdlib::testing
                              GENERATED_FILES jaudio GENERATED_ARCHIVE archive/test.baa)
   add_test(NAME revosf2_units COMMAND revosf2_test)
 
@@ -74,6 +74,16 @@ if(BUILD_TESTING)
   set_tests_properties(revosf2_jaudio_game PROPERTIES FIXTURES_REQUIRED revosf2_jaudio
                        PASS_REGULAR_EXPRESSION "test\\.baa: 1 sequences -> [^\n]*jaudio.disc_revosf2.test"
                        FAIL_REGULAR_EXPRESSION "${revosf2_fails}")
+
+  # revosf2_test --ssd-title writes a WiiWare title that has both a song on SSD and a sound archive. The script runs
+  # revosf2 on the title, and checks the folders, the reports and the exit status.
+  set(revosf2_ssd_title ${CMAKE_CURRENT_BINARY_DIR}/ssd-title)
+  add_test(NAME revosf2_ssd_title_files COMMAND revosf2_test --ssd-title ${revosf2_ssd_title}/title)
+  add_test(NAME revosf2_ssd_title
+           COMMAND ${CMAKE_COMMAND} -DREVOSF2=$<TARGET_FILE:revosf2> -DTITLE=${revosf2_ssd_title}/title
+                   -DOUTPUT=${revosf2_ssd_title}/output -P ${PROJECT_SOURCE_DIR}/tests/ssd_title_test.cmake)
+  set_tests_properties(revosf2_ssd_title_files PROPERTIES FIXTURES_SETUP revosf2_ssd_title)
+  set_tests_properties(revosf2_ssd_title PROPERTIES FIXTURES_REQUIRED revosf2_ssd_title)
 
   # Load local_tests.cmake from each immediate subdirectory to register tests that use locally supplied files.
   xsflib_include_local_tests()
