@@ -2,8 +2,8 @@
 
 // The profiles of games (see profiles.h). ntdlib's game_setups.h contains the SHA-1s of the games' main.dol files and
 // the tables of what the games set up for their sounds, with the addresses in the games' code. The profiles below set
-// up the performance of a sound from those tables. Some set-ups use no table of ntdlib: the dry pieces of Smooth Moves,
-// the steps of City Folk's gyroids, and the lost sends on bus B of the Mii Channel and the Wii Shop Channel.
+// up the performance of a sound from those tables. Some set-ups use no table of ntdlib: the steps of City Folk's
+// gyroids, and the lost sends on bus B of the Mii Channel and the Wii Shop Channel.
 
 #include "profiles.h"
 
@@ -18,6 +18,7 @@
 #include <utility>
 #include <vector>
 
+#include "ntdlib/rvl/snd/game_effects.h"
 #include "ntdlib/rvl/snd/game_setups.h"
 #include "ntdlib/sequence_export/performance.h"
 #include "xsflib/sha1.h"
@@ -41,8 +42,9 @@ struct ProfileDol
 };
 
 // The profile of each game's main.dol.
-constexpr std::array<ProfileDol, 11> kProfileDols = {{
+constexpr std::array<ProfileDol, 15> kProfileDols = {{
     {snd::kCityFolkSha1, Profile::kCityFolk},
+    {snd::kCityFolkEuropeSha1, Profile::kCityFolk},
     {snd::kWiiPlaySha1, Profile::kWiiPlay},
     {snd::kWiiPlayEuropeSha1, Profile::kWiiPlay},
     {snd::kWiiMusicSha1, Profile::kWiiMusic},
@@ -50,9 +52,12 @@ constexpr std::array<ProfileDol, 11> kProfileDols = {{
     {snd::kMiiChannelSha1, Profile::kMiiChannel},
     {snd::kWiiShopChannelSha1, Profile::kWiiShopChannel},
     {snd::kWiiSportsSha1, Profile::kWiiSports},
+    {snd::kWiiSportsEuropeSha1, Profile::kWiiSports},
     {snd::kMarioKartSha1, Profile::kMarioKart},
     {snd::kMarioKartEuropeSha1, Profile::kMarioKart},
     {snd::kSmoothMovesSha1, Profile::kSmoothMoves},
+    {snd::kSmoothMovesEuropeSha1, Profile::kSmoothMoves},
+    {snd::kSmoothMovesJapanSha1, Profile::kSmoothMoves},
 }};
 
 // A send of -1 from a sound to a bus brings the sum of the sound send and each track send down to 0 or below. Every
@@ -108,171 +113,22 @@ std::vector<Variant> VariantsIn(std::span<const snd::TrackVariant> variants)
 constexpr uint8_t kStepVariable = 18;
 constexpr int16_t kLastStep = 15;
 
-// Smooth Moves' bus A keeps the reverb of the last piece of music that gave its variable 0 a value. 0x800fee28 reads
-// the variable each frame. 0x80100e40 puts a row of the table at 0x804da11c on the bus for a value from 1 to 10, and
-// clears the bus for 0. A sequence's variables start at -1 (0x800e58c8), and -1 leaves the bus as it is. The opening of
-// each stage and the music between its microgames pick a row or clear the bus. The microgames' music picks nothing. In
-// the game, each piece plays through its stage's reverb. The profile plays each piece as the stage that plays it first
-// in the story does. For every microgame, that's the stage of its character: bits 0 to 9 of the flags at +0xc of its
-// record in the table at 0x804dd970. Each character's boss ends that character's stage. The stage switch's table at
-// 0x80547568 lists each stage's setup. The setups list the microgames. The stages of Young Cricket, Penny, 9-Volt and
-// Tiny Wario clear the bus. Dr. Crygor's stage clears it before its microgames' music (SEQ_M_TSUNAGI_CRYGOR_NEXT1_1).
-// In a conversion, the pieces that these stages play first send nothing to the synth's reverb: CC91 0. Those of the
-// other stages keep their sends. The list contains the pieces that send to bus A, by stage: Young Cricket's, Penny's,
-// 9-Volt's and Tiny Wario's. Dr. Crygor's pieces are SEQ_M_PETIT_CRYGOR_GAME*.
-constexpr std::array<std::string_view, 144> kSmoothMovesDryPieces = {
-    "SEQ_M_BOSS_BLOCK1",
-    "SEQ_M_BOSS_BLOCK1_OK",
-    "SEQ_M_PETIT_BALLHOLE1",
-    "SEQ_M_PETIT_BRAVE1",
-    "SEQ_M_PETIT_BROOM1",
-    "SEQ_M_PETIT_BROOM1_OK",
-    "SEQ_M_PETIT_CASTANETS1_A_OK",
-    "SEQ_M_PETIT_CASTANETS1_B_OK",
-    "SEQ_M_PETIT_CASTANETS1_L1",
-    "SEQ_M_PETIT_CASTANETS1_L1A",
-    "SEQ_M_PETIT_CASTANETS1_L1B",
-    "SEQ_M_PETIT_CASTANETS1_L2",
-    "SEQ_M_PETIT_CASTANETS1_L2A",
-    "SEQ_M_PETIT_CASTANETS1_L2A_US",
-    "SEQ_M_PETIT_CASTANETS1_L3",
-    "SEQ_M_PETIT_CASTANETS1_L3A",
-    "SEQ_M_PETIT_CASTANETS1_L3B",
-    "SEQ_M_PETIT_CASTANETS3_OK",
-    "SEQ_M_PETIT_CURLING1",
-    "SEQ_M_PETIT_DISHWASHER1",
-    "SEQ_M_PETIT_EYEBEAM1",
-    "SEQ_M_PETIT_HANDPLANE1",
-    "SEQ_M_PETIT_SAW1",
-    "SEQ_M_PETIT_STICK1",
-    "SEQ_M_PETIT_STICK1_OK",
-    "SEQ_M_PETIT_TRUNK1",
-    "SEQ_M_PETIT_TWIDDLE1",
-    "SEQ_M_PETIT_VOLLEY1",
-    "SEQ_M_PETIT_YESNO1",
-    "SEQ_M_BOSS_ESCAPE1",
-    "SEQ_M_BOSS_ESCAPE1_A",
-    "SEQ_M_BOSS_ESCAPE1_A_OK",
-    "SEQ_M_BOSS_ESCAPE1_B",
-    "SEQ_M_BOSS_ESCAPE1_B_OK",
-    "SEQ_M_PETIT_AIRHOCKEY1",
-    "SEQ_M_PETIT_CANOPENER1",
-    "SEQ_M_PETIT_GASSTOVE1",
-    "SEQ_M_PETIT_GLASS1",
-    "SEQ_M_PETIT_GRIND1",
-    "SEQ_M_PETIT_HAMMER1",
-    "SEQ_M_PETIT_HAMMER1_OK",
-    "SEQ_M_PETIT_INTERVIEW1",
-    "SEQ_M_PETIT_SHREDDER1",
-    "SEQ_M_PETIT_THERMOMETER1",
-    "SEQ_M_PETIT_THROWINGKNIFE1",
-    "SEQ_M_PETIT_TUNING2",
-    "SEQ_M_PETIT_ZIP1",
-    "SEQ_M_BOSS_STARFOX_BOSS1",
-    "SEQ_M_BOSS_STARFOX_BOSS1_old",
-    "SEQ_M_BOSS_STARFOX_CLEAR1",
-    "SEQ_M_BOSS_STARFOX_CORNERIA1",
-    "SEQ_M_BOSS_STARFOX_CORNERIA1_old",
-    "SEQ_M_BOSS_STARFOX_L1",
-    "SEQ_M_BOSS_STARFOX_L1_BOSS",
-    "SEQ_M_BOSS_STARFOX_L2",
-    "SEQ_M_BOSS_STARFOX_L2_BOSS",
-    "SEQ_M_BOSS_STARFOX_L3",
-    "SEQ_M_BOSS_STARFOX_L3_BOSS",
-    "SEQ_M_BOSS_STARFOX_PLAYERDOWN1",
-    "SEQ_M_BOSS_STARFOX_SECTERX1",
-    "SEQ_M_BOSS_STARFOX_SECTERX1_old",
-    "SEQ_M_BOSS_STARFOX_TITANIA1",
-    "SEQ_M_BOSS_STARFOX_TITANIA1_old",
-    "SEQ_M_PETIT_AGBMIW2_L1",
-    "SEQ_M_PETIT_AGBMIW2_L2",
-    "SEQ_M_PETIT_AGBMIW2_L3",
-    "SEQ_M_PETIT_BRAINTRAINING1",
-    "SEQ_M_PETIT_CLUCLULAND1",
-    "SEQ_M_PETIT_CLUCLULAND1_OK",
-    "SEQ_M_PETIT_CONDUCTOR1_A",
-    "SEQ_M_PETIT_CONDUCTOR1_B",
-    "SEQ_M_PETIT_CONDUCTOR1_C",
-    "SEQ_M_PETIT_CONDUCTOR1_D",
-    "SEQ_M_PETIT_CONDUCTOR1_E",
-    "SEQ_M_PETIT_CONDUCTOR1_F",
-    "SEQ_M_PETIT_CONDUCTOR1_F_1",
-    "SEQ_M_PETIT_CONDUCTOR2_A",
-    "SEQ_M_PETIT_CONDUCTOR2_B",
-    "SEQ_M_PETIT_CONDUCTOR2_C",
-    "SEQ_M_PETIT_CONDUCTOR3_A",
-    "SEQ_M_PETIT_CONDUCTOR3_B",
-    "SEQ_M_PETIT_CONDUCTOR3_C",
-    "SEQ_M_PETIT_CONDUCTOR3_D",
-    "SEQ_M_PETIT_CONTROLLER1",
-    "SEQ_M_PETIT_C_METROID1",
-    "SEQ_M_PETIT_FAMICOM1",
-    "SEQ_M_PETIT_FIRE1",
-    "SEQ_M_PETIT_FIRE_L1",
-    "SEQ_M_PETIT_FIRE_L2",
-    "SEQ_M_PETIT_FIRE_L3",
-    "SEQ_M_PETIT_FISHING1",
-    "SEQ_M_PETIT_METROID1",
-    "SEQ_M_PETIT_METROID1_OK",
-    "SEQ_M_PETIT_N64_ZELDA1_OK",
-    "SEQ_M_PETIT_NINTENDOGS1",
-    "SEQ_M_PETIT_OCARINA1",
-    "SEQ_M_PETIT_OCTOPUS1",
-    "SEQ_M_PETIT_PIKMIN1",
-    "SEQ_M_PETIT_PIKMIN_OK",
-    "SEQ_M_PETIT_PUNCHOUT1",
-    "SEQ_M_PETIT_SIEVE1",
-    "SEQ_M_PETIT_TAKT1",
-    "SEQ_M_PETIT_TAKT_L1",
-    "SEQ_M_PETIT_TAKT_L2",
-    "SEQ_M_PETIT_TAKT_L3",
-    "SEQ_M_PETIT_TENCOIN1",
-    "SEQ_M_PETIT_TVGAME6",
-    "SEQ_M_PETIT_TVGAME61",
-    "SEQ_M_PETIT_WARIOLAND1",
-    "SEQ_M_PETIT_WARIOLAND2",
-    "SEQ_M_BOSS_DANCING1",
-    "SEQ_M_BOSS_DANCING1_BUNKATU1",
-    "SEQ_M_BOSS_DANCING1_BUNKATU2",
-    "SEQ_M_BOSS_DANCING1_BUNKATU3",
-    "SEQ_M_BOSS_DANCING1_BUNKATU4",
-    "SEQ_M_BOSS_DANCING1_BUNKATU5",
-    "SEQ_M_BOSS_DANCING1_BUNKATU6",
-    "SEQ_M_BOSS_DANCING1_BUNKATU7",
-    "SEQ_M_BOSS_DANCING1_BUNKATU8",
-    "SEQ_M_BOSS_DANCING1_BUNKATU9",
-    "SEQ_M_BOSS_DANCING1_OK",
-    "SEQ_M_BOSS_DANCING1_SHORT",
-    "SEQ_M_PETIT_ALWAYS1",
-    "SEQ_M_PETIT_ALWAYS1_OK",
-    "SEQ_M_PETIT_AUSCULTATION1",
-    "SEQ_M_PETIT_AUSCULTATION1_OK",
-    "SEQ_M_PETIT_BALL1",
-    "SEQ_M_PETIT_BOW1",
-    "SEQ_M_PETIT_BOWLING1",
-    "SEQ_M_PETIT_HUNTING1",
-    "SEQ_M_PETIT_KNOCK1",
-    "SEQ_M_PETIT_MONEYHUNTER1",
-    "SEQ_M_PETIT_MUSCLE1",
-    "SEQ_M_PETIT_MUSCLE1_OK",
-    "SEQ_M_PETIT_PAPERSUMO1",
-    "SEQ_M_PETIT_RECYCLE1",
-    "SEQ_M_PETIT_RING1",
-    "SEQ_M_PETIT_RING1_OK",
-    "SEQ_M_PETIT_SLAP1",
-    "SEQ_M_PETIT_SLAP1_OK",
-    "SEQ_M_PETIT_STENCH1",
-    "SEQ_M_PETIT_SWORD1",
-    "SEQ_M_PETIT_WAIST1",
-    "SEQ_M_PETIT_WAIST1_OK",
-};
-
+// Smooth Moves' bus A keeps the reverb of the last piece of music that gave its variable 0 a value. A conversion plays
+// each piece of a microgame with the bus as the stage that plays it first in the story leaves it
+// (snd::SmoothMovesStartValue): the preset of its row, or a bus without the reverb, whose sends leave CC91. The music
+// between the microgames picks a row, or clears the bus, as it starts. The conversion of a piece of music follows its
+// variables (the preset rule of ntdlib's Cc91EffectOf).
 void SetUpSmoothMovesSound(std::string_view sound, PerformOptions& perform)
 {
-    if (sound.starts_with("SEQ_M_PETIT_CRYGOR_GAME") ||
-        std::ranges::find(kSmoothMovesDryPieces, sound) != kSmoothMovesDryPieces.end())
+    std::optional<ntdlib::sequence_export::Cc91Effect>& effect = perform.cc91_effects[0];
+    if (!effect)
     {
-        perform.fx_sends[0] = kNoSend;
+        return;
+    }
+
+    if (const std::optional<int16_t> start = snd::SmoothMovesStartValue(sound))
+    {
+        effect->start_preset = *start;
     }
 }
 

@@ -27,6 +27,7 @@ std::optional<SoundLibrary> ReadSoundLibrary(std::span<const uint8_t> dol)
     SoundLibrary library;
     library.build = ntdlib::SndBuildWithAx(ntdlib::FindSndBuild(dol, {.check_day = true}), ax);
     library.voices = ax == ntdlib::AxBuild::kOctober2006 ? 64 : 96;
+    library.ax = ax;
 
     return library;
 }

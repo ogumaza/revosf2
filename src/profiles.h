@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 
 // The profiles of games whose code sets up some of their sounds as it starts them, beyond what the sound archive sets.
-// A profile is for the releases whose main.dol it names by SHA-1. Animal Crossing: City Folk (USA) has one. Wii Play
-// has one for its USA release (Rev 1) and its European release. Wii Music and Mario Kart Wii each have one for their
-// USA and European releases. The Mii Channel (World, version 6) and the Wii Shop Channel (World, version 20) have one
-// each. A channel is a title, and the title's main program serves as its main.dol. Wii Sports (USA, Rev 1) and
-// WarioWare: Smooth Moves (USA) have one each.
+// A profile is for the releases whose main.dol it names by SHA-1. Animal Crossing: City Folk, Wii Play, Wii Music and
+// Mario Kart Wii each have one for their USA and European releases. Wii Sports has one for its USA release (Rev 1) and
+// its European release. WarioWare: Smooth Moves has one for its USA, European and Japanese releases. Wii Play's USA
+// release is Rev 1. The Mii Channel (World, version 6) and the Wii Shop Channel (World, version 20) have one each. A
+// channel is a title, and the title's main program serves as its main.dol.
 
 #pragma once
 
@@ -25,14 +25,14 @@ namespace revosf2
 enum class Profile : uint8_t
 {
     kNone,
-    kCityFolk,       // Animal Crossing: City Folk (USA)
+    kCityFolk,       // Animal Crossing: City Folk (USA and Europe)
     kWiiPlay,        // Wii Play (USA Rev 1, and Europe)
     kWiiMusic,       // Wii Music (USA and Europe)
     kMiiChannel,     // the Mii Channel (World, version 6)
     kWiiShopChannel, // the Wii Shop Channel (World, version 20)
-    kWiiSports,      // Wii Sports (USA Rev 1)
+    kWiiSports,      // Wii Sports (USA Rev 1, and Europe)
     kMarioKart,      // Mario Kart Wii (USA and Europe)
-    kSmoothMoves,    // WarioWare: Smooth Moves (USA)
+    kSmoothMoves,    // WarioWare: Smooth Moves (USA, Europe and Japan)
 };
 
 // The weather that City Folk plays its hourly and town music in. The game picks the tracks of each piece by it.

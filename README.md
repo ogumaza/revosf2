@@ -9,8 +9,8 @@ converts the music and sound effects of Wii games that play their sound through 
 
 Drop archives onto `revosf2.exe` on Windows or `Revosf2.app` on macOS. Output goes in a folder
 beside each archive. An input can also be a whole game: a disc image, an extracted disc or a WiiWare
-title (see [Games](#games)). It can also be a JAudio game's start-up archive (`.baa` or `.aaf`).
-From a terminal:
+title (see [Supported games](#supported-games)). It can also be a JAudio game's start-up archive
+(`.baa` or `.aaf`). From a terminal:
 
 ```
 revosf2 [options] <archive.brsar> [<archive.brsar> ...]
@@ -50,7 +50,7 @@ For an archive kept elsewhere, name the file with `--dol`. Without it, an archiv
 version, and revosf2 notes that for an archive older than version 1.4.
 
 Animal Crossing: City Folk sets up its music as each piece starts. Given the game's `main.dol` (the
-USA release), revosf2 does the same. Each hourly piece and each piece of town music plays the tracks
+USA or the European release), revosf2 does the same. Each hourly piece and each piece of town music plays the tracks
 that the game plays in fine weather. The game silences the other tracks of the piece. Rain and snow
 play other sets of tracks, and revosf2 converts each piece once more in each. The files are named
 `BGM_OUTDOOR_00_rain`, `BGM_OUTDOOR_00_snow` and so on. In the MIDI files, a silenced track keeps
@@ -115,9 +115,9 @@ revosf2 notes when it plays an archive by the code of either channel.
 
 Wii Sports' golf plays its wind, `SE_LV_Wind`, only while the hole has wind. The game writes the
 speed and direction of the wind to the sequence's variables 0 and 1. Without them, the sequence
-plays nothing. Given the game's main.dol (USA, Rev 1), revosf2 plays the wind at a speed of 8 and in
-direction 0. `--var 0=N` sets another speed, from 1 to 15, and `--var 1=N` another direction, from 0
-to 7. revosf2 notes when it plays golf's archive by the game's code.
+plays nothing. Given the game's main.dol (USA, Rev 1, or Europe), revosf2 plays the wind at a speed
+of 8 and in direction 0. `--var 0=N` sets another speed, from 1 to 15, and `--var 1=N` another
+direction, from 0 to 7. revosf2 notes when it plays golf's archive by the game's code.
 
 Mario Kart Wii's menus play their music with some of its tracks. The page on screen, or the section
 of the menus, picks them. Given the game's `main.dol` (the USA or the European release), revosf2
@@ -134,12 +134,14 @@ two menu sounds. `SE_RC_RANK_UP` gets 1, the others 0. The gate sound `SE_CC_MSR
 -1. The course's file sets its value. `--var 0=N` sets another value. revosf2 notes when it plays an
 archive by Mario Kart Wii's code.
 
-WarioWare: Smooth Moves (USA) puts a reverb on effect bus A, or none, as each stage starts. The
+WarioWare: Smooth Moves puts a reverb on effect bus A, or none, as each stage starts. The
 microgames' music plays through the reverb of its stage. Given the game's `main.dol`, revosf2 plays
 the music of each microgame as the stage that plays it first does. The music of Young Cricket's,
 Penny's, 9-Volt's, Tiny Wario's and Dr. Crygor's stages gets CC91 0 throughout. The other stages
-keep the music's sends in CC91. A microgame that a later stage plays again keeps the reverb of its
-first stage. revosf2 notes when it plays the archive this way.
+keep the music's sends in CC91, with the reverb time of their stage's reverb. A microgame that a
+later stage plays again keeps the reverb of its first stage. The music between the microgames picks
+the stage's reverb, or takes it off, as it starts, and its files follow. revosf2 notes when it plays
+the archive this way.
 
 Mega Man 9 (WiiWare) plays each piece of its music as four sequences, one for each channel of the
 NES's sound chip. The game starts the four together. Their names are the piece's name followed by
@@ -162,7 +164,7 @@ an earlier input in the same run, revosf2 reports an error and doesn't convert t
 
 The conversion models the Wii's sound library, NW4R SND, and the CPU side of its audio system, AX.
 
-## Games
+## Supported games
 
 An input can be a whole game. revosf2 then converts each sound archive in the game the way it
 converts an archive given on its own. The files of each archive go in a folder named after the
@@ -197,7 +199,7 @@ accepts only `.brsar`, `.baa` and `.aaf` files.
 Line Attack Heroes and the three Pokémon Fushigi no Dungeon games on WiiWare (Ikuzo! Arashi no
 Bōkendan, Mezase! Hikari no Bōkendan and Susume! Honō no Bōkendan) play their music through SSD, the
 Wii build of DSE, Procyon Studio's sound driver. They keep it in DSE's song and wave bank files
-rather than in a sound archive. Give revosf2 the game's title folder (see [Games](#games)).
+rather than in a sound archive. Give revosf2 the game's title folder (see [Supported games](#supported-games)).
 It finds the songs in the title's files and converts each one with the wave banks beside it. The
 files go in a folder inside `<game name>_revosf2`. It has the name of the file that contains the
 songs, or of the folder that contains them where each song is a file of its own. Where a sound
@@ -207,8 +209,11 @@ revosf2 recognizes each of the four games by its main program, and plays the son
 sets up its sound driver: with the game's number of voices, and with the game's sends to its reverb
 in CC91. Each song starts at the start volume of the game's sound setup. A song that the game plays
 with no notes, such as the Pokémon games' `no_sound`, converts to a MIDI file without notes. Of the
-options, `--loops`, `--only`, `--output`, `--list` and `--quiet` apply to these songs. The others
-change nothing in them. The games' sound effects aren't converted. For another title whose music
+options, `--loops`, `--only`, `--output`, `--list`, `--quiet` and `--fix-driver-bugs` apply to these
+songs. The others change nothing in them. SSD shares a bug with DSE on the DS: where the notes of a
+chord fill their key group, the driver cuts one of them as it starts. revosf2 converts the songs as
+the game plays them, and `--fix-driver-bugs` plays the notes that the bug cuts. The games' sound
+effects aren't converted. For another title whose music
 plays through SSD, revosf2 warns that the game's sound setup is unknown and converts the songs
 without their reverb sends.
 
@@ -311,7 +316,8 @@ the USA releases. The code of these games changes their sound in these ways:
   values at 0.
 - **The echo.** The game sets up an echo at start-up. 50 of Galaxy's effects and 268 of Galaxy 2's
   send to it. A SoundFont can't describe an echo. The files contain the send in CC91, the send to
-  the player's reverb. A file that sends to the echo lasts until the game's echo falls silent.
+  the player's reverb, and give the reverb the echo's time (see [JAudio's echo](#jaudios-echo)).
+  A file that sends to the echo lasts until the game's echo falls silent.
 
 New Play Control! Pikmin and New Play Control! Pikmin 2 play their sound through the first JAudio,
 the version before JAudio2. revosf2 converts their music and sound effects. Pikmin 2 keeps a
@@ -375,7 +381,8 @@ the piece's calls to the game. revosf2 follows these rules of the game:
   numbers as the game does from the start. Such a piece plays until each track reaches its last
   part. The file has no loop: the game picks the phrases at random from then on. The conductor also
   sets the send of each track to the game's echo, and CC91 contains that send. MIDI and SoundFont
-  can't describe an echo. A file that sends to it lasts until the echo falls silent.
+  can't describe an echo. The files give the reverb the echo's time (see
+  [JAudio's echo](#jaudios-echo)). A file that sends to it lasts until the echo falls silent.
 - **The volumes.** The game plays each piece at a volume from a list in its files. revosf2 does the
   same.
 
@@ -421,9 +428,9 @@ to them as they play, such as information about the map. revosf2 plays them with
 game passes 0 when it has no other value.
 
 Both games set up an echo at start-up. A sound that sends to it repeats about every 160 ms. Each
-repeat has half the level of the one before. MIDI and SoundFont can't describe an echo. The MIDI
-file of a sequence that sends to it ends when the echo falls silent. Looping and held sounds keep
-their ends.
+repeat has half the level of the one before. MIDI and SoundFont can't describe an echo. The file
+gives the reverb the echo's time (see [JAudio's echo](#jaudios-echo)). The MIDI file of a sequence
+that sends to it ends when the echo falls silent. Looping and held sounds keep their ends.
 
 Programs 0xf0 and up play the DSP's built-in oscillators. The square wave, the sawtooth, the pulse
 of 25% duty, the triangle and the sine become looping samples of one cycle, one for each program.
@@ -444,6 +451,16 @@ Tremolos, pitch envelopes and notes on the DSP's noise, ramp and other oscillato
 can reproduce are left out. A vibrato deeper than a semitone is kept to a semitone. revosf2 reports
 each of these for each sequence. The game plays a limited number of notes at once, but revosf2 keeps
 every note.
+
+### JAudio's echo
+
+Synths play CC91 as reverb. In a JAudio game, a track's effect send reaches echo lines that the game
+sets up at start-up. Lines 0 and 1 are the usual ones, and a track can send to others. A Reverb Time
+message (General MIDI 2) at the start of the MIDI file gives the reverb the time in which the echo
+falls by 60 dB. The file takes the time of the lines that the notes send the most to. A send to a
+line that's off or that reaches no output is 0. revosf2 reports the echo as an approximation, and
+the lines whose time the file doesn't have. A piece that sends nothing gets no message. General
+MIDI 2 stores times from 0.37 to 8.8 s.
 
 ## Downloads
 
@@ -592,6 +609,30 @@ still sounding when a note starts that sweeps, starts at a raised velocity or re
 its own. While such notes sound and channels remain, the track goes on to another channel. A note
 whose pitch LFO changes while it sounds goes on a channel of its own too (see "LFO settings"). Each
 channel gets a MIDI track named after the sequence track, and so do the layers.
+
+### Reverb time
+
+Synths play CC91 as reverb. On the Wii, effect send A reaches whatever effect the game puts on
+effect bus A. For the releases below, the MIDI file gets the time of that effect in a Reverb Time
+message (General MIDI 2) at its start: the time in which the effect's response falls by 60 dB, from
+a run of a model of the game's effect code. revosf2 finds the release by its `main.dol`: from the
+disc image, the extracted disc or the title, or from `--dol`:
+
+- Wii Sports (USA, Rev 1, and Europe)
+- Wii Play (USA, Rev 1, and Europe)
+- WarioWare: Smooth Moves (USA, Europe and Japan)
+- Animal Crossing: City Folk (USA and Europe)
+- Mario Kart Wii (USA and Europe)
+- Wii Music (USA and Europe)
+- the Wii Shop Channel (v20), the Mii Channel (v6) and Pokémon Rumble (USA)
+
+Another release of these games, such as the Japanese Wii Sports or City Folk, has another
+`main.dol`, and revosf2 reports its reverb time as unknown. Where the game's music picks
+another reverb as it plays, as in Smooth Moves, the file gets each time at its tick. A bus that the
+game leaves without an effect sends nothing, and CC91 is 0. For any other game, and without a
+`main.dol`, the effect isn't known: CC91 keeps the sends, the file gets no time, and revosf2 reports
+the reverb time as unknown. It does the same for the SSD games, whose effect it doesn't read.
+General MIDI 2 stores times from 0.37 to 8.8 s. A piece that sends nothing gets no message.
 
 ### SoundFont
 
@@ -756,7 +797,8 @@ MIDI, SoundFont or SFZ:
 - **Routing.** Surround pan, main send and effect send C are omitted. Pan LFO is omitted from
   SoundFont but included in SFZ. Effect sends A and B become CC91 and CC93, and synths play them as
   reverb and chorus. In the game, a send reaches whatever effect the game puts on that bus in that
-  scene: any of NW4R SND's ReverbHi, ReverbStd, Chorus and Delay, or none.
+  scene: any of NW4R SND's ReverbHi, ReverbStd, Chorus and Delay, or none. The reverb gets the
+  time of bus A's effect for the releases that [Reverb time](#reverb-time) lists.
 - **Volume limits.** Before its builds of September 2009, NW4R SND never plays a note above full
   level, however high its volumes go. It limits the product of the velocity squared, the region's
   volume and the track's volumes. Track volume, second volume and main volume can reach 255. So can
@@ -800,6 +842,11 @@ other ways too:
   filter is open. The filter divides the level by the square root of its Q. FluidSynth converts the
   default resonance of 0 dB to a Q of 0.707. Every note therefore plays 1.5 dB louder than the
   SoundFont specifies. Multiplying FluidSynth's gain by 0.84 gives the specified level.
+- **Reverb time.** BASSMIDI 2.4.16 follows the Reverb Time message. At 1 kHz, its reverb falls in
+  that time. Over all frequencies, it falls in 0.86 to 0.97 of the time. The Reverb Type message
+  before it silences a reverb that still rings. A player that sends it again at the start of a loop
+  cuts the tail there. TiMidity++ 2.15 follows both messages, but reads the time on another scale.
+  FluidSynth 2.6.3 ignores both, and its reverb keeps one time.
 - **Pan.** Pans are mapped from the square-root law of NW4R SND to the sin/cos law of FluidSynth.
   TinySoundFont uses a square-root law, and its pans come out slightly narrower.
 - **Envelopes.** Times follow the 100 dB range of the specification. FluidSynth uses 96 dB. Decays

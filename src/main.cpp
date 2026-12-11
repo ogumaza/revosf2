@@ -34,6 +34,9 @@
 #include "ntdlib/dse/files.h"
 #include "ntdlib/dse/sets.h"
 #include "ntdlib/rsar/formats.h"
+#include "ntdlib/rvl/axfx/axfx.h"
+#include "ntdlib/rvl/snd/effects.h"
+#include "ntdlib/rvl/snd/game_effects.h"
 #include "ntdlib/rvl/snd/ssd_setups.h"
 #include "ntdlib/sequence_export/archive_converter.h"
 #include "ntdlib/sequence_export/arrangements.h"
@@ -44,6 +47,7 @@
 #include "ntdlib/sequence_export/jaudio/game_input.h"
 #include "ntdlib/sequence_export/jaudio/performance.h"
 #include "ntdlib/sequence_export/performance.h"
+#include "ntdlib/sequence_export/rvl/cc91_effects.h"
 #include "ntdlib/sequence_export/settings.h"
 #include "ntdlib/sound_pieces.h"
 #include "seqlib/file_name.h"
@@ -59,6 +63,7 @@
 namespace fs = std::filesystem;
 namespace frame = ntdlib::sequence_export;
 namespace jaudio = ntdlib::sequence_export::jaudio;
+namespace snd = ntdlib::rvl::snd;
 using ntdlib::FindMainDol;
 using ntdlib::rsar::SoundArchive;
 using ntdlib::sequence_export::PerformOptions;
@@ -98,20 +103,26 @@ const char* BuildWords(const SndBuild& build)
                                         : "builds of 2007";
 }
 
-// What a game's main.dol shows about a sound archive: the sound library that plays it (snd_build.h) and the game's
-// profile.
+// What a game's main.dol shows about a sound archive: the sound library that plays it (snd_build.h), the game's
+// profile, and the effects that the game puts on the aux buses (ntdlib's rvl/snd/game_effects.h).
 struct GameCode
 {
     std::optional<revosf2::SoundLibrary> library;
     Profile profile = Profile::kNone;
+    snd::GameEffects effects = nullptr;
 };
 
-// What a game's main.dol, `bytes`, shows. A main.dol without AX microcode shows neither the library nor the profile.
+// What a game's main.dol, `bytes`, shows. A main.dol without AX microcode shows neither the library nor the profile,
+// nor the effects.
 GameCode CodeOf(std::span<const uint8_t> bytes)
 {
     GameCode code;
     code.library = revosf2::ReadSoundLibrary(bytes);
-    code.profile = code.library ? ProfileOf(bytes) : Profile::kNone;
+    if (code.library)
+    {
+        code.profile = ProfileOf(bytes);
+        code.effects = snd::GameEffectsOf(xsflib::Sha1::Hex(xsflib::Sha1::Of(bytes)));
+    }
 
     return code;
 }
@@ -204,13 +215,14 @@ void NoteDol(const fs::path& input, const SoundArchive& archive, bool quiet, con
     }
 }
 
-// The archive that the frame converts: the main.dol that shows how to play it, and its pieces of several sequences.
-// `open` finds the main.dol as the archive opens. `sequences` finds the pieces. The frame lists an archive's sequences
-// before it prepares the archive.
+// The archive that the frame converts: the main.dol that shows how to play it, its pieces of several sequences, and the
+// effects that the game puts on the aux buses for it. `open` finds the main.dol as the archive opens. `sequences` finds
+// the pieces. The frame lists an archive's sequences before it prepares the archive. `prepare` finds the effects.
 struct OpenedArchive
 {
     DolCode dol;
     std::vector<ntdlib::SoundPiece> pieces;
+    snd::ArchiveEffects effects;
 };
 
 // What the command line chooses, and the archive that the frame converts. --dol names the game's main.dol
@@ -275,10 +287,12 @@ ProfileChanges ChangesOf(Profile profile, const SoundArchive& archive)
     for (const ntdlib::rsar::SoundInfo& sound : archive.Sounds())
     {
         PerformOptions options;
+        options.cc91_effects[0].emplace();
         revosf2::SetUpSound(profile, {}, sound.name, options);
         changes.tracks = changes.tracks || options.tracks != PerformOptions{}.tracks;
         changes.variables = changes.variables || !options.variables.empty() || !options.changes.empty();
-        changes.sends = changes.sends || options.fx_sends != PerformOptions{}.fx_sends;
+        changes.sends = changes.sends || options.fx_sends != PerformOptions{}.fx_sends ||
+                        options.cc91_effects[0]->start_preset != ntdlib::sequence_export::Cc91Effect{}.start_preset;
         changes.variants = changes.variants || !revosf2::VariantsOfSound(profile, false, sound.name).empty();
     }
 
@@ -483,7 +497,10 @@ std::optional<int> ConvertSsdTitle(const fs::path& path, const std::string& name
         used_folders.emplace_back(folder_path, name);
     }
 
-    return input.Convert(out_dir, options.perform.loops, kProgram, samples_folder) > 0 ? 1 : 0;
+    // SSD's driver has the known bugs of DSE's DS builds. --fix-driver-bugs sets options.perform.known_bugs.
+    const int failed =
+        input.Convert(out_dir, options.perform.loops, kProgram, samples_folder, options.perform.known_bugs);
+    return failed > 0 ? 1 : 0;
 }
 
 // Converts each sound archive of the game at `input` the way frame::ConvertInput converts a loose archive. Each goes in
@@ -554,7 +571,7 @@ int ConvertGame(const std::string& input, const Options& options, const std::reg
                 return std::nullopt;
             }
 
-            state.opened = {ArchiveDol(archive_input, state.dol, &dol), {}};
+            state.opened = {ArchiveDol(archive_input, state.dol, &dol), {}, {}};
             return frame::LoadArchive<SoundArchive>(std::move(bytes), archive_name, frame::Settings());
         };
 
@@ -678,6 +695,10 @@ frame::Conversion ConvertSound(const State& state, const SoundArchive& archive, 
 {
     const frame::ArrangedSound at = frame::ArrangedSoundAt(index, archive.Sounds().size());
     PerformOptions options = perform;
+    const std::optional<revosf2::SoundLibrary>& library = state.opened.dol.code.library;
+    options.cc91_effects[0] = ntdlib::sequence_export::rvl::Cc91EffectOf(
+        state.opened.effects, static_cast<uint32_t>(at.sound),
+        library ? snd::AxfxBuild(library->build, library->ax) : ntdlib::rvl::axfx::Build::kDecember2006);
     revosf2::SetUpSound(state.opened.dol.code.profile, state.arrangements, archive.Sounds()[at.sound].name, options);
     frame::SetUpArrangement(at, ArchiveVariants(state, archive), options);
 
@@ -698,7 +719,7 @@ Converter MakeConverter(const frame::ArchiveConverter<SoundArchive>& program, St
         std::optional<SoundArchive> archive = open_archive(input, name);
         if (archive)
         {
-            state.opened = {ArchiveDol(input, state.dol, nullptr), {}};
+            state.opened = {ArchiveDol(input, state.dol, nullptr), {}, {}};
         }
 
         return archive;
@@ -743,6 +764,7 @@ Converter MakeConverter(const frame::ArchiveConverter<SoundArchive>& program, St
         }
 
         state.settings = revosf2::ArchiveSettings(state.opened.dol.code.library, archive.Version());
+        state.opened.effects = snd::EffectsOfArchive(state.opened.dol.code.effects, frame::Utf8(input), archive);
     };
 
     converter.convert = [&state](SoundArchive& archive, std::size_t index, const PerformOptions& perform)

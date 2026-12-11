@@ -34,6 +34,7 @@ struct SoundLibrary
 {
     SndBuild build;
     int voices = 0;
+    ntdlib::AxBuild ax = ntdlib::AxBuild::kDecember2006; // the build of AX: AXFX has the same build
 };
 
 // The sound library that a main.dol links, from one search for AX's microcode. Nothing if `dol` isn't a DOL that
